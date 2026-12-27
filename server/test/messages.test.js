@@ -7,7 +7,7 @@ import { Notification } from '../src/models/Notification.js';
 import { Category } from '../src/models/Category.js';
 import { attachRealtime } from '../src/lib/realtime.js';
 import { signToken } from '../src/lib/auth.js';
-import { handleSocket } from '../src/routes/messages.js';
+import { handleSocket } from '../src/controllers/messagesController.js';
 
 let server;
 let url;

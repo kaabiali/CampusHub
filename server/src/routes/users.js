@@ -1,12 +1,9 @@
 import { Router } from 'express';
 import { body, param } from 'express-validator';
-import { User, publicUserFields } from '../models/User.js';
-import { requireAuth, setAuthCookie } from '../lib/auth.js';
+import { requireAuth } from '../lib/auth.js';
 import { validate, isStrongPassword, PASSWORD_RULE_MSG } from '../lib/validate.js';
-import { badRequest, notFound } from '../lib/errors.js';
-import { hashPassword, verifyPassword } from '../lib/passwords.js';
-import { avatarUpload, publicUrl, removeUpload } from '../lib/upload.js';
-import { disconnectUser } from '../lib/realtime.js';
+import { avatarUpload } from '../lib/upload.js';
+import { updateProfile, updatePhoto, changePassword, getUser } from '../controllers/usersController.js';
 
 export const usersRouter = Router();
 
@@ -28,43 +25,16 @@ usersRouter.patch(
     tagList('matieres'),
     tagList('centresInteret'),
   ),
-  async (req, res) => {
-    for (const key of ['prenom', 'nom', 'filiere', 'niveau', 'matieres', 'centresInteret']) {
-      if (req.body[key] !== undefined) req.user[key] = req.body[key];
-    }
-    await req.user.save();
-    res.json({ utilisateur: req.user });
-  },
+  updateProfile,
 );
 
-usersRouter.post('/moi/photo', requireAuth(), avatarUpload.single('photo'), async (req, res) => {
-  if (!req.file) throw badRequest('FICHIER_MANQUANT', 'Ajoutez une image.');
-  const previous = req.user.photoUrl;
-  req.user.photoUrl = publicUrl(req.file);
-  await req.user.save();
-  await removeUpload(previous);
-  res.json({ utilisateur: req.user });
-});
+usersRouter.post('/moi/photo', requireAuth(), avatarUpload.single('photo'), updatePhoto);
 
 usersRouter.patch(
   '/moi/mot-de-passe',
   requireAuth(),
   validate(body('actuel').isString().notEmpty().withMessage('Indiquez votre mot de passe actuel.'), body('nouveau').custom(isStrongPassword).withMessage(PASSWORD_RULE_MSG)),
-  async (req, res) => {
-    if (!(await verifyPassword(req.body.actuel, req.user.motDePasseHache))) {
-      throw badRequest('VALIDATION', 'Certains champs sont invalides.', { actuel: 'Mot de passe actuel incorrect.' });
-    }
-    req.user.motDePasseHache = await hashPassword(req.body.nouveau);
-    req.user.jetonVersion += 1;
-    await req.user.save();
-    disconnectUser(req.user._id);
-    setAuthCookie(res, req.user);
-    res.json({ ok: true });
-  },
+  changePassword,
 );
 
-usersRouter.get('/:id', requireAuth(), validate(param('id').isMongoId()), async (req, res) => {
-  const user = await User.findOne({ _id: req.params.id, estSupprime: false }).select(publicUserFields).lean();
-  if (!user) throw notFound('Utilisateur introuvable.');
-  res.json({ utilisateur: user });
-});
+usersRouter.get('/:id', requireAuth(), validate(param('id').isMongoId()), getUser);

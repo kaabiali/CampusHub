@@ -6,7 +6,7 @@ import { logger } from './lib/logger.js';
 import { ensureDefaultCategories } from './models/Category.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { attachRealtime } from './lib/realtime.js';
-import { handleSocket } from './routes/messages.js';
+import { handleSocket } from './controllers/messagesController.js';
 
 await connectDb(config.mongoUrl);
 await ensureDefaultCategories();
